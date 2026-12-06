@@ -60,6 +60,10 @@ pub enum Target {
     /// Display language for the layer's menu, overlay and advisor
     /// (`larp_core::i18n`): index into `LANGUAGE_TAGS`, or `None` for auto.
     Language,
+    /// The title's ray-traced reflections traced at the render size in
+    /// place of half of each side (`apps/larp` `hooks.rs`
+    /// `reflection_resolution`): 0 half, 1 full.
+    ReflectionResolution,
     /// A size, two u32 fields of the title's settings block: the width at
     /// `width_at`, the height at `height_at`. Its choices' values are
     /// [`size`]'s.
@@ -86,6 +90,7 @@ impl Target {
             Target::NvapiCvv => Some("off"),
             Target::Language => Some("auto"),
             Target::FirstPerson => Some("off"),
+            Target::ReflectionResolution => Some("half"),
         }
     }
 
@@ -106,7 +111,8 @@ impl Target {
             | Target::TextureDetail
             | Target::NvapiCvv
             | Target::FirstPerson
-            | Target::Language => false,
+            | Target::Language
+            | Target::ReflectionResolution => false,
         }
     }
 }
@@ -458,6 +464,19 @@ pub const SETTINGS: &[Setting] = &[
         choices: SWITCH,
         when: When::Now,
         env: Some("LARP_FIRST_PERSON"),
+    },
+    Setting {
+        key: "reflection_resolution",
+        page: Page::Picture,
+        label: "Reflection resolution",
+        about: "Ray-traced reflections (glass, cars, puddles, water) traced at half of each side of the render size, the title's own, or at the full render size: sharper reflections, at a cost in frame rate. Full also leaves out the title's spatial filter of them, which at the full size draws a grid of lines.",
+        target: Target::ReflectionResolution,
+        // From Darner 8b9b40d0 and 71859828 (Paul Hachmang). The title's
+        // three reflection profiles keep a resolution shift
+        // per axis (1: half); full writes 0 over them before the title runs.
+        choices: &[c("half", 0.0), c("full", 1.0)],
+        when: When::Start("the title reads its reflection profiles before the game starts"),
+        env: Some("LARP_REFLECTION_RESOLUTION"),
     },
     Setting {
         key: "scaling_mode",

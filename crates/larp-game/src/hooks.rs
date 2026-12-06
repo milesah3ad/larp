@@ -336,6 +336,18 @@ pub struct Capacities {
     /// bytes (three in the placer, one in the page allocation). No other
     /// code names the table.
     pub alias_page_table_uses: [(usize, [u8; 3]); 4],
+    /// The title's three ray-traced reflection profiles' resolution
+    /// shifts (in `.data`), each three u32 of 1: reflections at half of
+    /// each side of the render size. 0 traces them at the full size
+    /// (`reflection_resolution`; Darner 8b9b40d0).
+    pub reflection_shifts: [usize; 3],
+    /// With them, the reflections' spatial filter left out: at the full
+    /// size its half-size blocks draw a grid of lines and purple sparkles
+    /// over every reflection (seen in play). Each the code's RVA, its stock
+    /// bytes and ours: the settings loader's `seta` of the filter's switch
+    /// becomes `mov byte, 0`, and the profile's blur count is 0 (Darner
+    /// 71859828, Paul Hachmang).
+    pub reflection_filter_off: [(usize, &'static [u8], &'static [u8]); 2],
 }
 
 /// The title's pick of its upscaler (`LARP_UPSCALER`, `larp_gpu::dlss`).
@@ -1633,6 +1645,11 @@ const HOOKS: &[Hooks] = &[Hooks {
         // Three pushes and the frame's allocation.
         wc_heap_free: Function { rva: 0x53E_A000, entry: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20], rip_relative: &[] },
         alias_pages: [(0x1D4_88AC, 0xB8, 0x1290), (0x1D4_88B1, 0xBE, 0x2C60)],
+        reflection_shifts: [0x6B4_D780, 0x6B4_D880, 0x6B4_D980],
+        reflection_filter_off: [
+            (0x15E_B674, &[0x0F, 0x97, 0x05, 0xDD, 0x28, 0x56, 0x05], &[0xC6, 0x05, 0xDD, 0x28, 0x56, 0x05, 0x00]),
+            (0x1EE_D726, &[0x8B, 0x8D, 0x38, 0x01, 0x00, 0x00], &[0x31, 0xC9, 0x0F, 0x1F, 0x40, 0x00]),
+        ],
         alias_page_table: 0x75E_AEE0,
         alias_page_table_uses: [
             (0x247_3FA1, [0x4C, 0x8D, 0x1D]),
@@ -2025,5 +2042,24 @@ mod tests {
             .and_then(|h| h.audio_mix_unlock)
             .expect("the build's entry");
         assert_eq!(p.patched(), Some([0x0F, 0x84, 0x32, 0x05, 0x00, 0x00]));
+    }
+
+    /// The full-size reflections' patches: each filter patch is whole
+    /// instructions of the stock length, and the three shift sites (three
+    /// u32 each) are at least 12 bytes apart, so none overlaps another.
+    #[test]
+    fn the_reflection_patches_keep_their_lengths_and_sites_apart() {
+        for h in HOOKS {
+            let Some(c) = &h.capacities else { continue };
+            for &(rva, old, new) in &c.reflection_filter_off {
+                assert_eq!(old.len(), new.len(), "filter patch at {rva:#x} keeps its length");
+                assert_ne!(old, new, "filter patch at {rva:#x} changes something");
+            }
+            let mut shifts = c.reflection_shifts;
+            shifts.sort_unstable();
+            for pair in shifts.windows(2) {
+                assert!(pair[1] - pair[0] >= 12, "reflection profiles at {:#x} and {:#x} overlap", pair[0], pair[1]);
+            }
+        }
     }
 }

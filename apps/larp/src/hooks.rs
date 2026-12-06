@@ -374,6 +374,7 @@ pub fn capacities(blake3_hex: &str, base: usize) {
         return;
     };
     larp_hle::title_wc_heap(base + c.wc_heap_allocator);
+    reflection_resolution(c, base);
     // The heap committed as it is used: both entries hooked, or the heap
     // stays the title's own commit (at the size patched below).
     let entries = [
@@ -489,6 +490,38 @@ pub fn capacities(blake3_hex: &str, base: usize) {
         "hook: alias pool of {ALIAS_PAGES:#x} pages ({} MiB) in {pages} of {} console models' counts, its page table moved to {table:#x}",
         ALIAS_PAGES as usize >> 4,
         c.alias_pages.len()
+    );
+}
+
+/// The title's ray-traced reflections at the full render size where
+/// `reflection_resolution` says full: the three reflection profiles'
+/// resolution shifts (1, half of each side) become 0, and their spatial
+/// filter is left out (`Capacities::reflection_filter_off`). Before the
+/// title runs.
+fn reflection_resolution(c: &larp_game::hooks::Capacities, base: usize) {
+    if !larp_hle::settings::full_reflections() {
+        return;
+    }
+    const HALF: [u8; 12] = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+    let mut patched = 0;
+    for rva in c.reflection_shifts {
+        // SAFETY: the table is for this exact image, mapped at `base`; the
+        // stock values are compared before the write; the title has not run.
+        match unsafe { larp_loader::patch(base + rva, &HALF, &[0; 12]) } {
+            Ok(()) => patched += 1,
+            Err(e) => tracing::warn!("hook: reflection profile at title+{rva:#x} not patched: {e}"),
+        }
+    }
+    let mut filter = 0;
+    for &(rva, old, new) in &c.reflection_filter_off {
+        // SAFETY: as above; whole instructions of the same length.
+        match unsafe { larp_loader::patch(base + rva, old, new) } {
+            Ok(()) => filter += 1,
+            Err(e) => tracing::warn!("hook: reflection filter at title+{rva:#x} not patched: {e}"),
+        }
+    }
+    tracing::info!(
+        "hook: ray-traced reflections at the full render size, {patched} of 3 profiles patched, spatial filter off ({filter} of 2)"
     );
 }
 

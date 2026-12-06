@@ -332,6 +332,8 @@
         "setting.pom_quality.label": "Parallax occlusion quality",
         "setting.reflection_quality.about": "Quality of reflections.",
         "setting.reflection_quality.label": "Reflection quality",
+        "setting.reflection_resolution.about": "Ray-traced reflections (glass, cars, puddles, water) traced at half of each side of the render size, the title's own, or at the full render size: sharper reflections, at a cost in frame rate. Full also leaves out the title's spatial filter of them, which at the full size draws a grid of lines.",
+        "setting.reflection_resolution.label": "Reflection resolution",
         "setting.reflex.about": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards.",
         "setting.reflex.label": "NVIDIA Reflex",
         "setting.resolution.about": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
